@@ -120,6 +120,42 @@ for (let type of ['node', 'browser']) {
     is(nanoidA(10), 'aaaaaaaaaa')
   })
 
+  test(`${type} / customAlphabet / is ready for 0 and negative size`, () => {
+    is(customAlphabet('abc')(0), '')
+    is(customAlphabet('abc', 0)(), '')
+    is(customAlphabet('abc')(-1), '')
+    is(customAlphabet('abc', 5)(-1), '')
+    is(customAlphabet('abc', -5)(), '')
+    // `NaN` is not `> 0`, so the guard refuses it instead of looping forever
+    is(customAlphabet('abc')(NaN), '')
+    is(customAlphabet('abc', NaN)(), '')
+    // `ab` fills the bitmask, so no byte is ever refused and the loop can
+    // never leave `id` empty to exit by accident
+    is(customAlphabet('ab')(0), '')
+    is(customAlphabet('ab', 0)(), '')
+  })
+
+  test(`${type} / customAlphabet / does not hang when default size is 0`, () => {
+    let nanoid2 = customAlphabet('абв', 0)
+    let id = nanoid2(8)
+    is(id.length, 8)
+    for (let char of id) {
+      ok('абв'.includes(char))
+    }
+    is(customAlphabet('abc', 0)(8).length, 8)
+    is(customAlphabet('abc', -5)(8).length, 8)
+  })
+
+  test(`${type} / customAlphabet / generates long IDs with the default size`, () => {
+    let ALPHABET =
+      '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
+    let id = customAlphabet(ALPHABET)(700)
+    is(id.length, 700)
+    for (let char of id) {
+      ok(ALPHABET.includes(char))
+    }
+  })
+
   test(`${type} / customRandom / supports generator`, () => {
     let sequence = [2, 255, 3, 7, 7, 7, 7, 7, 0, 1]
     function fakeRandom(size) {
@@ -133,6 +169,29 @@ for (let type of ['node', 'browser']) {
     let nanoid18 = customRandom('abcde', 18, fakeRandom)
     is(nanoid4(), 'adca')
     is(nanoid18(), 'cbadcbadcbadcbadcc')
+  })
+
+  test(`${type} / customRandom / is ready for 0 size`, () => {
+    let nanoid0 = customRandom('abc', 5, size => new Uint8Array(size))
+    is(nanoid0(0), '')
+  })
+
+  test(`${type} / customRandom / does not hang when default size is 0`, () => {
+    let nanoid0 = customRandom('abc', 0, size => new Uint8Array(size).fill(1))
+    is(nanoid0(8), 'bbbbbbbb')
+  })
+
+  test(`${type} / customRandom / sizes step by positive default size`, () => {
+    let requests = []
+    let nanoid5 = customRandom('abc', 5, size => {
+      requests.push(size)
+      return new Uint8Array(size).fill(1)
+    })
+    is(nanoid5(40), 'b'.repeat(40))
+    ok(requests.length > 1)
+    for (let size of requests) {
+      ok(size <= 9)
+    }
   })
 
   test(`${type} / urlAlphabet / is string`, () => {
